@@ -1,11 +1,35 @@
-# Viwoods Notification Unblock
+# Viwoods AiPaper Reader: unlock, root and fix
 
-Fixes **notifications not appearing** on Viwoods e-ink devices (tested on the
-**AiPaper Reader, firmware 1.5.10, Android 16**).
+Everything I found and built for the **Viwoods AiPaper Reader** (tested on **firmware 1.5.10, Android 16**):
+unlocking the bootloader, root with Magisk, and what that makes possible.
 
 > ⚠️ **Unlocking the bootloader wipes your device.** Patching system files can
 > bootloop it. Read the whole guide, make backups, and continue at your own risk.
-> No warranty.
+> No warranty. Not affiliated with Viwoods.
+
+## What you get
+
+| | Needs root? |
+|---|---|
+| [**Notifications that actually work**](#the-problem) (Viwoods blocks almost all apps) | yes |
+| [**Viwoods/China tracking blocked**, plus optional ad blocking and debloat](#privacy-cut-off-viwoods--china-data-flows-privacy) | yes |
+| [**Charge LED as a notification light**](#ink-tools-app) (steady / blink / strobe per type) | yes |
+| [**AI key remapping**](#ink-tools-app) (e.g. 1 press = open an app, 3 presses = frontlight) | yes |
+| [**Any font system-wide**](#ink-tools-app) | yes |
+| [**Auto-invert** for dark-only apps](#ink-tools-app) | no* |
+| [**KOReader e-ink refresh**](#koreader) | no |
+| [**Android navigation buttons**](#android-navigation-buttons-no-patch-needed) | no |
+| [Keeping root across firmware updates](#updating-firmware) | yes |
+
+\*needs a one-time `pm grant` over adb.
+
+**Why unlock at all?** Viwoods:
+- hard-codes a notification allowlist into the Android framework
+- ships a restricted ADB
+- has its stock apps talk to Viwoods/Wisky servers and Chinese SDKs
+
+None of that can be changed in Settings. Root needs an unlocked bootloader, and the
+AiPaper Reader's bootloader *can* be unlocked.
 
 ---
 
@@ -49,6 +73,8 @@ This repo has **no Viwoods binaries**. You patch the jar pulled from your own de
 | `build_module.sh` | Wraps the patched jar into a Magisk module locked to your firmware version |
 | `module/` | Magisk module template |
 | `privacy/` | Optional: hosts module that blocks Viwoods/China endpoints, plus a reversible debloat script |
+| `fw-update/` | Keep root and the patch across a Viwoods firmware update |
+| `ink-tools/` | Ink Tools app: LED notification light, AI key, fonts, auto-invert (APK in [Releases](../../releases)) |
 
 ### Requirements
 
@@ -185,7 +211,7 @@ Reinstalled apps still need the notification permission (Android 13+ asks for it
 
 ---
 
-## Optional: cut off Viwoods / China data flows (`privacy/`)
+## Privacy: cut off Viwoods / China data flows (`privacy/`)
 
 Reading the strings in the Viwoods system apps and the framework turns up these endpoints:
 
@@ -233,7 +259,7 @@ Latin keyboard `com.viwoods.viwoodsime.latin` (it has no internet permission).
 **What you lose:** Viwoods account and cloud sync, Viwoods AI, the Viwoods store and **OTA updates**. Blocked OTAs also protect the notification patch.
 If you replace the Viwoods launcher (e.g. with inkOS), keep the Viwoods launcher installed as a fallback. The hosts module stops it from phoning home.
 
-## Optional: Android navigation buttons (no patch needed)
+## Android navigation buttons (no patch needed)
 
 Viwoods' own apps hide the navigation bar (like a full-screen app), and Viwoods' bottom-swipe gesture
 gets in the way of Android's "swipe to reveal the bar". Two stock Android settings bring
@@ -246,6 +272,54 @@ adb shell settings put secure nav_bar_force_visible 1     # show the bar even wh
 
 Revert with `...navbar.gestural` and `nav_bar_force_visible 0`. Recents opens Viwoods' task switcher,
 so keep the Viwoods launcher installed even if you use another home app. No root needed for this part.
+
+## Ink Tools app
+
+A small app for the things Viwoods' Settings can't do. Source is in [`ink-tools/`](ink-tools);
+the APK is attached to [Releases](../../releases). Root (Magisk) is needed for the LED, the
+AI key and fonts.
+
+After installing, open it and tap **Fix** on each setup line:
+- grant root in the Magisk prompt
+- turn on the accessibility service and notification access
+- tap Secure settings
+
+| Feature | How it works |
+|---|---|
+| **Notification light** | The charge LED is two GPIOs on the `led_ctrl` node: GPIO39 (green) and GPIO37 (orange); both together look white. Ink Tools drives them with `gpioset`. Each type (ringing call, message/email/missed call, other) gets a colour and a pattern: steady, slow blink or strobe. With nothing waiting, the LED goes back to the charger colours (orange charging, green full). Blinking keeps the CPU awake, so it settles to steady after a set time. |
+| **AI key** | The AI key is input device `AI KEY` → `KEY_F1`. Ink Tools counts quick presses (1, 2 or 3) and runs an action: toggle frontlight, full refresh, flash, or open an app. Viwoods' own system setting `CustomAiKey` launches its app on *every* press, so Ink Tools sets it to `none` while it owns the key and saves the old value. |
+| **System font** | The framework's `Typeface.create` reads `persist.sys.custom_font`, the full path of a TTF in `/data/vendor/fonts/custom/` (system:system, 644, label `custom_font_data_file`). Ink Tools imports any `.ttf`/`.otf` and switches between them. Apps pick the font up when they restart. |
+| **Auto-invert** | Turns on Android's colour inversion only while an app you chose is in front. It never undoes an inversion you turned on yourself. |
+| **Flash** | A full-screen black-then-white overlay to clear ghosting. Viwoods' pull-down panel also has its own Refresh button. |
+
+**Frontlight from code:** `android.os.enote.ENoteSetting.getBrightness(1 cold | 2 warm)` and
+`setBrightness(channel, 0..255)` are callable from any app. **Don't** call anything else on that class
+blindly: it also has `doMasterClear()` (factory reset), `reboot()` and `powerOff()`.
+
+**Root from apps:** Magisk puts `su` in `/system/xbin`, but Viwoods ships that directory as
+`root:shell 0750`, so apps can't run it there and root apps fail silently. Use `/debug_ramdisk/su`.
+
+Build it yourself with `ink-tools/build.sh` (plain SDK tools, no Gradle). It uses the debug key by
+default; `RELEASE=1` signs with your own keystore.
+
+## KOReader
+
+The panel is driven by a software TCON in the Viwoods framework. Partial updates happen
+automatically; full ghost-clearing refreshes come from
+`android.os.enote.ENoteSetting.sendOneFullFrame()`, which works from any app without permissions.
+I wrote a KOReader driver that uses it, tested on the device:
+**[koreader/android-luajit-launcher#637](https://github.com/koreader/android-luajit-launcher/pull/637)**.
+Until it's merged and released, stock KOReader treats the device as a normal tablet.
+
+## What doesn't work (so you don't have to try)
+
+- **GPS:** the MT6789 GNSS stack runs and the antenna amplifier pin switches on during a session,
+  but every satellite comes in at 0 dB-Hz, even by a window. That points to no antenna, not a software block.
+- **Fingerprint swipe gestures:** the Goodix sensor is on the power button. Its navigation code exists,
+  but Viwoods never enables navigation mode, and the sensor sleeps while the device is unlocked.
+  Light taps can't be detected. Use the AI key instead.
+- **Viwoods AI:** needs the Viwoods cloud, which the privacy module blocks. Map the AI key to another app instead.
+- **Third-party quick-settings tiles:** Viwoods replaces Android's quick settings with its own panel.
 
 ## Updating firmware
 
