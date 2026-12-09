@@ -49,6 +49,13 @@ final class AiKeyWatcher {
     }
 
     private void loop() {
+        // Viwoods launches system setting CustomAiKey's app on EVERY press, which breaks counting.
+        // Ink Tools owns the key while enabled; "Open app" replaces that setting.
+        String cur = Root.run("settings get system CustomAiKey");
+        if (cur != null && !cur.equals("none")) {
+            Prefs.get(ctx).edit().putString("viwoods_custom_ai_key", cur).apply();
+            Root.run("settings put system CustomAiKey none");
+        }
         while (running) {
             String dev = findDevice();
             if (dev == null) { sleep(30_000); continue; }
