@@ -97,7 +97,7 @@ public class MainActivity extends Activity {
 
         // ---- notification light
         header("Notification light");
-        note("The charge LED turns white while a notification is waiting, and goes back to the charger colours when you clear them.");
+        note("The charge LED keeps its normal colours (orange charging, green full). When something is waiting, it shows the light you pick below until you clear it.");
         Switch led = new Switch(this);
         led.setText("Use the LED for notifications");
         led.setTextSize(18);
@@ -106,14 +106,23 @@ public class MainActivity extends Activity {
         led.setOnCheckedChangeListener((sw, on) -> {
             Prefs.setLedEnabled(this, on);
             LedNotificationListener.refresh(this);
-            if (!on) io.execute(() -> Led.restoreCharging(this));
         });
         root.addView(led);
-        LinearLayout row = row();
-        smallButton(row, "Test white", v -> io.execute(() -> Led.set(true, false)));
-        smallButton(row, "Test orange", v -> io.execute(() -> Led.set(false, true)));
-        smallButton(row, "Reset", v -> io.execute(() -> Led.restoreCharging(this)));
-        root.addView(row);
+        for (int k = 0; k < Prefs.KINDS.length; k++) {
+            final int kind = k;
+            int pat = Prefs.pattern(this, k);
+            String desc = pat == 0 ? "Off" : Led.COLORS[Prefs.color(this, k)] + " \u00b7 " + Led.PATTERNS[pat];
+            button(Prefs.KIND_LABELS[k] + ":  " + desc, v -> chooseLight(kind));
+        }
+        int mins = Prefs.blinkMinutes(this);
+        button("Blink for " + mins + " min, then steady", v -> {
+            String[] opts = {"2 min", "5 min", "10 min", "30 min", "60 min"};
+            int[] vals = {2, 5, 10, 30, 60};
+            new AlertDialog.Builder(this).setTitle("Blinking keeps the device awake. Stop blinking after:")
+                    .setItems(opts, (d, i) -> { Prefs.setBlinkMinutes(this, vals[i]); LedNotificationListener.refresh(this); recreate(); })
+                    .show();
+        });
+        note("Calls strobe while ringing (up to 3 min). Steady light costs no battery.");
 
         // ---- auto invert
         header("Auto-invert");
@@ -179,6 +188,26 @@ public class MainActivity extends Activity {
             if (c != null && c.moveToFirst()) return c.getString(0);
         }
         return "font.ttf";
+    }
+
+    private void chooseLight(int kind) {
+        new AlertDialog.Builder(this).setTitle(Prefs.KIND_LABELS[kind] + ": pattern")
+                .setSingleChoiceItems(Led.PATTERNS, Prefs.pattern(this, kind), (d, pat) -> {
+                    d.dismiss();
+                    if (pat == 0) { Prefs.setLight(this, kind, Prefs.color(this, kind), 0); LedNotificationListener.refresh(this); recreate(); return; }
+                    new AlertDialog.Builder(this).setTitle(Prefs.KIND_LABELS[kind] + ": colour")
+                            .setSingleChoiceItems(Led.COLORS, Prefs.color(this, kind), (d2, col) -> {
+                                d2.dismiss();
+                                Prefs.setLight(this, kind, col, pat);
+                                // Preview for 4 s, then back to whatever should be showing.
+                                io.execute(() -> {
+                                    Led.show(col, pat);
+                                    try { Thread.sleep(4000); } catch (InterruptedException ignored) {}
+                                    main.post(() -> LedNotificationListener.refresh(this));
+                                });
+                                recreate();
+                            }).show();
+                }).show();
     }
 
     private void chooseInvertApps() {
