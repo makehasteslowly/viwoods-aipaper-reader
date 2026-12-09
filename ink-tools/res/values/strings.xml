@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="a11y_desc">Detects the app in front to turn colour inversion on for apps you chose, and draws the full-screen flash. Reads nothing on screen.</string>
+</resources>
