@@ -24,10 +24,5 @@
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter><action android:name="android.service.notification.NotificationListenerService"/></intent-filter>
         </service>
-        <service android:name=".RefreshTileService" android:exported="true" android:label="Refresh"
-            android:icon="@drawable/ic_tile" android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE"/></intent-filter>
-            <meta-data android:name="android.service.quicksettings.ACTIVE_TILE" android:value="false"/>
-        </service>
     </application>
 </manifest>
