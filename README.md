@@ -223,6 +223,20 @@ Latin keyboard `com.viwoods.viwoodsime.latin` (it has no internet permission).
 **What you lose:** Viwoods account and cloud sync, Viwoods AI, the Viwoods store and **OTA updates**. Blocked OTAs also protect the notification patch.
 If you replace the Viwoods launcher (e.g. with inkOS), keep the Viwoods launcher installed as a fallback. The hosts module stops it from phoning home.
 
+## Optional: Android navigation buttons (no patch needed)
+
+Viwoods' own apps hide the navigation bar (like a full-screen app), and Viwoods' bottom-swipe gesture
+gets in the way of Android's "swipe to reveal the bar". Two stock Android settings bring
+back ◁ ○ □ everywhere except the home screen:
+
+```bash
+adb shell cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton
+adb shell settings put secure nav_bar_force_visible 1     # show the bar even when an app asks to hide it
+```
+
+Revert with `...navbar.gestural` and `nav_bar_force_visible 0`. Recents opens Viwoods' task switcher,
+so keep the Viwoods launcher installed even if you use another home app. No root needed for this part.
+
 ## Updating firmware
 
 A Viwoods OTA installs to the other A/B slot with a stock `init_boot`, so you lose root and the patch
