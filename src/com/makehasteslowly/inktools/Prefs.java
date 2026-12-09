@@ -29,7 +29,14 @@ final class Prefs {
     }
 
     /** AI key: action index (AiKeyWatcher.ACTIONS) for 1, 2 or 3 quick presses. Default: x3 toggles the frontlight. */
-    static int aiKeyAction(Context c, int presses) { return get(c).getInt("aikey_" + presses, presses == 3 ? 1 : 0); }
+    static int aiKeyAction(Context c, int presses) {
+        return get(c).getInt("aikey_" + presses, presses == 3 ? 1 : presses == 1 ? 4 : 0);
+    }
+    /** Package opened by the "Open app" action for this press count (default for one press: Claude). */
+    static String aiKeyApp(Context c, int presses) {
+        return get(c).getString("aikey_app_" + presses, presses == 1 ? "com.anthropic.claude" : null);
+    }
+    static void setAiKeyApp(Context c, int presses, String pkg) { get(c).edit().putString("aikey_app_" + presses, pkg).apply(); }
     static void setAiKeyAction(Context c, int presses, int action) { get(c).edit().putInt("aikey_" + presses, action).apply(); }
     static boolean aiKeyEnabled(Context c) { return get(c).getBoolean("aikey_enabled", true); }
     static void setAiKeyEnabled(Context c, boolean on) { get(c).edit().putBoolean("aikey_enabled", on).apply(); }

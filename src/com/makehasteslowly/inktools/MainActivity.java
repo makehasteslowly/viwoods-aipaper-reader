@@ -141,10 +141,14 @@ public class MainActivity extends Activity {
         String[] counts = {"Press once", "Press twice", "Press 3 times"};
         for (int n = 1; n <= 3; n++) {
             final int presses = n;
-            button(counts[n - 1] + ":  " + AiKeyWatcher.ACTIONS[Prefs.aiKeyAction(this, n)], v ->
+            int act = Prefs.aiKeyAction(this, n);
+            String what = act == 4 ? "Open " + appLabel(Prefs.aiKeyApp(this, n)) : AiKeyWatcher.ACTIONS[act];
+            button(counts[n - 1] + ":  " + what, v ->
                     new AlertDialog.Builder(this).setTitle(counts[presses - 1])
                             .setSingleChoiceItems(AiKeyWatcher.ACTIONS, Prefs.aiKeyAction(this, presses), (d, i) -> {
-                                Prefs.setAiKeyAction(this, presses, i); d.dismiss(); recreate();
+                                Prefs.setAiKeyAction(this, presses, i); d.dismiss();
+                                if (i == 4) pickApp(pkg -> { Prefs.setAiKeyApp(this, presses, pkg); recreate(); });
+                                else recreate();
                             }).show());
         }
 
@@ -232,6 +236,24 @@ public class MainActivity extends Activity {
                                 recreate();
                             }).show();
                 }).show();
+    }
+
+    private String appLabel(String pkg) {
+        if (pkg == null) return "(choose)";
+        try { PackageManager pm = getPackageManager(); return pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString(); }
+        catch (Exception e) { return pkg + " (not installed)"; }
+    }
+
+    private void pickApp(java.util.function.Consumer<String> done) {
+        PackageManager pm = getPackageManager();
+        List<ResolveInfo> apps = pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0);
+        List<String[]> items = new ArrayList<>();
+        for (ResolveInfo r : apps) items.add(new String[]{r.loadLabel(pm).toString(), r.activityInfo.packageName});
+        Collections.sort(items, (a, z) -> a[0].compareToIgnoreCase(z[0]));
+        String[] labels = new String[items.size()];
+        for (int i = 0; i < items.size(); i++) labels[i] = items.get(i)[0];
+        new AlertDialog.Builder(this).setTitle("Open which app?")
+                .setItems(labels, (d, i) -> done.accept(items.get(i)[1])).show();
     }
 
     private void chooseInvertApps() {

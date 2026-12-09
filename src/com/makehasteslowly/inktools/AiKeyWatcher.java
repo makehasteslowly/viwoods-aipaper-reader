@@ -17,7 +17,7 @@ final class AiKeyWatcher {
     private static final String TAG = "InkTools";
     private static final long WINDOW_MS = 450;   // max gap between presses of one gesture
 
-    static final String[] ACTIONS = {"Nothing", "Toggle frontlight", "Full refresh", "Flash (overlay)"};
+    static final String[] ACTIONS = {"Nothing", "Toggle frontlight", "Full refresh", "Flash (overlay)", "Open app"};
 
     private final Context ctx;
     private final Runnable flash;
@@ -82,8 +82,17 @@ final class AiKeyWatcher {
             case 1: new Thread(() -> Frontlight.toggle(ctx)).start(); break;
             case 2: Frontlight.fullRefresh(); break;
             case 3: flash.run(); break;
+            case 4: openApp(Prefs.aiKeyApp(ctx, n)); break;
             default: break;
         }
+    }
+
+    private void openApp(String pkg) {
+        if (pkg == null) return;
+        android.content.Intent i = ctx.getPackageManager().getLaunchIntentForPackage(pkg);
+        if (i == null) { Log.w(TAG, "aikey: no launcher for " + pkg); return; }
+        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        try { ctx.startActivity(i); } catch (Exception e) { Log.w(TAG, "aikey: open " + pkg + ": " + e); }
     }
 
     private static void sleep(long ms) { try { Thread.sleep(ms); } catch (InterruptedException ignored) {} }
