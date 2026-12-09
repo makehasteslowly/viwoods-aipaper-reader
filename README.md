@@ -122,6 +122,10 @@ fastboot reboot
 adb shell ps -A | grep magiskd      # Magisk daemon running
 ```
 
+**Root for `adb shell`:** Magisk 31 silently rejects `su` from ADB (logcat:
+`Magisk: su: request rejected (2000)`), with no prompt. Grant it in the Magisk app under
+**Superuser → + → Shell (com.android.shell) ☑**. Then check: `adb shell su -c id` → `uid=0(root)`.
+
 If the Magisk app asks for *additional setup*, let it finish. Alternatively, copy the same
 binaries and `util_functions.sh` into `/data/adb/magisk/` (owner root, mode 755).
 
