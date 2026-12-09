@@ -1,0 +1,39 @@
+127.0.0.1       localhost
+::1             ip6-localhost
+
+# --- viwoods / wisky ---
+0.0.0.0 viwoods.com
+0.0.0.0 www.viwoods.com
+0.0.0.0 api.viwoods.com
+0.0.0.0 apitest.viwoods.com
+0.0.0.0 my.viwoods.com
+0.0.0.0 mytest.viwoods.com
+0.0.0.0 sg.viwoods.com
+0.0.0.0 ota.viwoods.com
+0.0.0.0 update.viwoods.com
+0.0.0.0 wisky.com.cn
+0.0.0.0 www.wisky.com.cn
+0.0.0.0 api.wisky.com.cn
+0.0.0.0 apisz.wisky.com.cn
+0.0.0.0 wisky.com
+0.0.0.0 d1i54jyr72th2s.cloudfront.net
+# --- china sdks / services found in viwoods apps ---
+0.0.0.0 cdn.dcloud.net.cn
+0.0.0.0 doc.dcloud.net.cn
+0.0.0.0 ext.dcloud.net.cn
+0.0.0.0 hac1.dcloud.net.cn
+0.0.0.0 has1.dcloud.net.cn
+0.0.0.0 uniapp.dcloud.net.cn
+0.0.0.0 stream.dcloud.net.cn
+0.0.0.0 apis.map.qq.com
+0.0.0.0 map.qq.com
+0.0.0.0 webapi.amap.com
+0.0.0.0 uri.amap.com
+0.0.0.0 restapi.amap.com
+0.0.0.0 at.alicdn.com
+0.0.0.0 pan.baidu.com
+0.0.0.0 openapi.baidu.com
+0.0.0.0 d.pcs.baidu.com
+0.0.0.0 pcs.baidu.com
+0.0.0.0 www.baidu.com
+0.0.0.0 baidu.com

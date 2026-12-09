@@ -1,0 +1,6 @@
+id=viwoods_privacy_hosts
+name=Viwoods Privacy Hosts
+version=1.0
+versionCode=1
+author=makehasteslowly
+description=Blocks Viwoods/Wisky servers and Chinese SDK endpoints (DCloud, Tencent/Amap maps, Baidu Pan) found in Viwoods system apps

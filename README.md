@@ -48,6 +48,7 @@ This repo has **no Viwoods binaries**. You patch the jar pulled from your own de
 | `patch_services.py` | Finds the allowlist check, rewrites `if-nez → goto/16`, fixes dex checksums, rebuilds the jar |
 | `build_module.sh` | Wraps the patched jar into a Magisk module locked to your firmware version |
 | `module/` | Magisk module template |
+| `privacy/` | Optional: hosts module that blocks Viwoods/China endpoints, plus a reversible debloat script |
 
 ### Requirements
 
@@ -183,6 +184,44 @@ adb logcat -d -s NotificationService:* | grep -i "eink project"           # noth
 Reinstalled apps still need the notification permission (Android 13+ asks for it).
 
 ---
+
+## Optional: cut off Viwoods / China data flows (`privacy/`)
+
+Reading the strings in the Viwoods system apps and the framework turns up these endpoints:
+
+| Where | Endpoints |
+|---|---|
+| Viwoods cloud (Settings, AI, store, transfer, share, framework) | `api.viwoods.com`, `my.viwoods.com`, `sg.viwoods.com`, `apitest/mytest.viwoods.com` |
+| Wisky (Viwoods' parent company, China) | `api.wisky.com.cn`, `apisz.wisky.com.cn` |
+| DCloud uni-app analytics (in LAN Transfer) | `hac1/has1/cdn/….dcloud.net.cn` |
+| Tencent / Amap maps SDKs (in LAN Transfer) | `map.qq.com`, `apis.map.qq.com`, `webapi.amap.com`, `at.alicdn.com` |
+| Baidu Pan (in Files) | `pan.baidu.com`, `openapi.baidu.com`, `d.pcs.baidu.com` |
+
+**1. Hosts module.** It blocks all of the above at the DNS level, so the apps you keep can't reach them either. Settings, Files and Reader keep working offline.
+
+```bash
+cd privacy && ./build_hosts_module.sh
+adb push viwoods_privacy_hosts.zip /data/local/tmp/
+adb shell "su -c 'magisk --install-module /data/local/tmp/viwoods_privacy_hosts.zip'"
+adb reboot
+adb shell ping -c1 api.viwoods.com     # → 127.0.0.1
+```
+
+This replaces `/system/etc/hosts`, so don't combine it with Magisk's *Systemless hosts* or AdAway.
+If you use one of those, add the entries from `privacy/module/system/etc/hosts` to it instead.
+
+**2. Debloat.** It removes the cloud and Chinese-vendor apps for user 0: Tencent WeRead, JD Read, Viwoods AI, Store, Transfer, LAN Transfer, Share, ScreenCast, Repository, the Pinyin/Japanese/Korean keyboards (all three have internet access), and MediaTek test tools.
+
+```bash
+./privacy/debloat.sh            # remove
+./privacy/debloat.sh restore    # undo
+```
+
+**Keep** `com.viwoods.settings`, `com.viwoods.refresh.service` (e-ink refresh) and the default
+Latin keyboard `com.viwoods.viwoodsime.latin` (it has no internet permission).
+
+**What you lose:** Viwoods account and cloud sync, Viwoods AI, the Viwoods store and **OTA updates**. Blocked OTAs also protect the notification patch.
+If you replace the Viwoods launcher (e.g. with inkOS), keep the Viwoods launcher installed as a fallback. The hosts module stops it from phoning home.
 
 ## Recovery
 
