@@ -223,6 +223,24 @@ Latin keyboard `com.viwoods.viwoodsime.latin` (it has no internet permission).
 **What you lose:** Viwoods account and cloud sync, Viwoods AI, the Viwoods store and **OTA updates**. Blocked OTAs also protect the notification patch.
 If you replace the Viwoods launcher (e.g. with inkOS), keep the Viwoods launcher installed as a fallback. The hosts module stops it from phoning home.
 
+## Updating firmware
+
+A Viwoods OTA installs to the other A/B slot with a stock `init_boot`, so you lose root and the patch
+until you redo them for the new firmware. Your data is kept.
+
+1. **Wait** until others confirm the new firmware is fine. **Back up** (Step 1).
+2. Magisk → Modules → **disable** *Viwoods Notification Unblock* (the guard is the safety net, not the plan).
+3. Restore the **stock init_boot** of the current slot (incremental OTAs verify it):
+   `fastboot flash init_boot_a <stock init_boot_a.img>`
+4. If you use the privacy hosts module, disable it so the updater can reach Viwoods. Reboot.
+5. Install the OTA from Viwoods Settings. It boots the new firmware on the other slot.
+6. Redo Steps 3–6 **for the new firmware**: dump and patch the new slot's `init_boot`, pull the new
+   `services.jar`, run `patch_services.py` and `build_module.sh` with the new version, then install (this replaces the old module).
+7. Re-enable the hosts module, reboot, verify (Step 6), and back up again.
+
+**Don't** use Magisk's *Install to inactive slot* while the old module is enabled, and never flash
+images or modules built for another firmware version.
+
 ## Recovery
 
 | Situation | Fix |
@@ -234,9 +252,10 @@ If you replace the Viwoods launcher (e.g. with inkOS), keep the Viwoods launcher
 
 ## Notes
 
-- **OTA updates:** a Viwoods OTA installs to the other slot with a stock init_boot, so
-  Magisk and the patch drop out (no bootloop). **Don't** use Magisk's "Install to inactive
-  slot". Pull the new `services.jar`, then patch and build again for the new firmware.
+- **Firmware guard:** the module installs `/data/adb/post-fs-data.d/viwoods_notif_unblock_guard.sh`.
+  It runs before Magisk loads modules, and if the firmware differs from the one the jar was built for,
+  it disables the module (logged in `/data/adb/modules/viwoods_notif_unblock/guard.log`).
+  After an update you therefore boot **unpatched instead of bootlooping**. Uninstalling the module removes the guard.
 - **Performance:** with the stock odex hidden, `system_server` runs `services.jar` via JIT,
   which may be slightly slower.
 - **Other Viwoods models:** probably the same mechanism. Check the logcat for the

@@ -6,4 +6,12 @@ FW=$(getprop ro.build.display.id)
 mkdir -p $MODPATH/system/framework/oat/arm64
 for f in services.odex services.vdex services.art; do mknod $MODPATH/system/framework/oat/arm64/$f c 0 0; done
 set_perm $MODPATH/system/framework/services.jar 0 0 0644
+
+# Firmware guard: post-fs-data.d runs BEFORE Magisk collects modules, so after an OTA
+# the patched jar (wrong firmware) is never mounted -> no bootloop, just unpatched.
+GUARD=/data/adb/post-fs-data.d/viwoods_notif_unblock_guard.sh
+mkdir -p /data/adb/post-fs-data.d
+cp $MODPATH/guard.sh $GUARD
+chmod 0755 $GUARD
 ui_print "- Patched services.jar installed for firmware $FW"
+ui_print "- Firmware guard installed (auto-disables this module if firmware changes)"
