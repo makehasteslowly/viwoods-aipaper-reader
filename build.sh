@@ -12,6 +12,16 @@ javac --release 17 -nowarn -classpath "$JAR" -d "$OUT/classes" $(find "$HERE/src
 "$BT/d8" --release --min-api 30 --lib "$JAR" --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
 cp "$OUT/base.apk" "$OUT/unsigned.apk"; (cd "$OUT/dex" && zip -qj "$OUT/unsigned.apk" classes.dex)
 "$BT/zipalign" -f -p 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
-KS=${KEYSTORE:-$HOME/.android/debug.keystore}
-"$BT/apksigner" sign --ks "$KS" --ks-pass pass:${KS_PASS:-android} --key-pass pass:${KEY_PASS:-android} --out "$HERE/ink-tools.apk" "$OUT/aligned.apk"
+# Signing: debug key by default. RELEASE=1 signs with your own key:
+#   KEYSTORE (default ~/.config/inktools-release/release.jks), KS_ALIAS (inktools),
+#   KS_PASS_FILE (a file holding the password; default next to the keystore).
+if [ "${RELEASE:-0}" = 1 ]; then
+  KEYSTORE=${KEYSTORE:-$HOME/.config/inktools-release/release.jks}
+  KS_PASS_FILE=${KS_PASS_FILE:-$(dirname "$KEYSTORE")/password}
+  "$BT/apksigner" sign --ks "$KEYSTORE" --ks-key-alias "${KS_ALIAS:-inktools}" --ks-pass file:"$KS_PASS_FILE" \
+      --out "$HERE/ink-tools.apk" "$OUT/aligned.apk"
+else
+  "$BT/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android \
+      --out "$HERE/ink-tools.apk" "$OUT/aligned.apk"
+fi
 echo "built $HERE/ink-tools.apk"
