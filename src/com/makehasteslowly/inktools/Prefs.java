@@ -28,6 +28,12 @@ final class Prefs {
         get(c).edit().putInt("color_" + KINDS[kind], color).putInt("pattern_" + KINDS[kind], pattern).apply();
     }
 
+    /** AI key: action index (AiKeyWatcher.ACTIONS) for 1, 2 or 3 quick presses. Default: x3 toggles the frontlight. */
+    static int aiKeyAction(Context c, int presses) { return get(c).getInt("aikey_" + presses, presses == 3 ? 1 : 0); }
+    static void setAiKeyAction(Context c, int presses, int action) { get(c).edit().putInt("aikey_" + presses, action).apply(); }
+    static boolean aiKeyEnabled(Context c) { return get(c).getBoolean("aikey_enabled", true); }
+    static void setAiKeyEnabled(Context c, boolean on) { get(c).edit().putBoolean("aikey_enabled", on).apply(); }
+
     /** Minutes a blink keeps the CPU awake before settling to steady (saves battery while asleep). */
     static int blinkMinutes(Context c) { return get(c).getInt("blink_minutes", 10); }
     static void setBlinkMinutes(Context c, int m) { get(c).edit().putInt("blink_minutes", m).apply(); }

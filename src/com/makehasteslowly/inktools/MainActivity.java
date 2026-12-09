@@ -124,6 +124,30 @@ public class MainActivity extends Activity {
         });
         note("Calls strobe while ringing (up to 3 min). Steady light costs no battery.");
 
+        // ---- AI key
+        header("AI key");
+        note("Quick presses of the AI key. Default: press 3 times to turn the frontlight off or back on.");
+        Switch ak = new Switch(this);
+        ak.setText("Use the AI key");
+        ak.setTextSize(18);
+        ak.setChecked(Prefs.aiKeyEnabled(this));
+        ak.setPadding(0, dp(8), 0, dp(8));
+        ak.setOnCheckedChangeListener((sw, on) -> {
+            Prefs.setAiKeyEnabled(this, on);
+            InkAccessibilityService s2 = InkAccessibilityService.instance;
+            if (s2 != null) s2.setAiKeyEnabled(on);
+        });
+        root.addView(ak);
+        String[] counts = {"Press once", "Press twice", "Press 3 times"};
+        for (int n = 1; n <= 3; n++) {
+            final int presses = n;
+            button(counts[n - 1] + ":  " + AiKeyWatcher.ACTIONS[Prefs.aiKeyAction(this, n)], v ->
+                    new AlertDialog.Builder(this).setTitle(counts[presses - 1])
+                            .setSingleChoiceItems(AiKeyWatcher.ACTIONS, Prefs.aiKeyAction(this, presses), (d, i) -> {
+                                Prefs.setAiKeyAction(this, presses, i); d.dismiss(); recreate();
+                            }).show());
+        }
+
         // ---- auto invert
         header("Auto-invert");
         Set<String> inv = Prefs.invertApps(this);

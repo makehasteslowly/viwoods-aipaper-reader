@@ -10,6 +10,8 @@ final class Root {
     // Viwoods ships /system/xbin as root:shell 0750, so apps cannot reach Magisk's su there.
     private static final String[] SU_PATHS = {"/debug_ramdisk/su", "/system/bin/su", "/sbin/su", "/system/xbin/su"};
 
+    static String suPath() { return su(); }
+
     private static String su() {
         for (String s : SU_PATHS) if (new java.io.File(s).canExecute()) return s;
         return "su";

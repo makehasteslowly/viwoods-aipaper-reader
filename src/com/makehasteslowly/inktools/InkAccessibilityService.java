@@ -18,8 +18,19 @@ public class InkAccessibilityService extends AccessibilityService {
     private boolean weInverted;
     private String lastPkg = "";
 
-    @Override protected void onServiceConnected() { instance = this; }
-    @Override public void onDestroy() { instance = null; super.onDestroy(); }
+    private AiKeyWatcher aiKey;
+
+    @Override protected void onServiceConnected() {
+        instance = this;
+        aiKey = new AiKeyWatcher(this, this::flash);
+        if (Prefs.aiKeyEnabled(this)) aiKey.start();
+    }
+    @Override public void onDestroy() { instance = null; if (aiKey != null) aiKey.stop(); super.onDestroy(); }
+
+    void setAiKeyEnabled(boolean on) {
+        if (aiKey == null) return;
+        if (on) aiKey.start(); else aiKey.stop();
+    }
     @Override public void onInterrupt() {}
 
     @Override
