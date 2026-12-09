@@ -1,0 +1,6 @@
+id=viwoods_notif_unblock
+name=Viwoods Notification Unblock
+version=1.0
+versionCode=1
+author=makehasteslowly
+description=Removes the Viwoods "eink project" notification allowlist from NotificationManagerService

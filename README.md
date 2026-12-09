@@ -1,0 +1,205 @@
+# Viwoods Notification Unblock
+
+Fixes **notifications not appearing** on Viwoods e-ink devices (tested on the
+**AiPaper Reader, firmware 1.5.10, Android 16**).
+
+> ⚠️ **Unlocking the bootloader wipes your device.** Patching system files can
+> bootloop it. Read the whole guide, make backups, and continue at your own risk.
+> No warranty.
+
+---
+
+## The problem
+
+Viwoods firmware adds a hard-coded allowlist to the Android framework
+(`/system/framework/services.jar`, `NotificationManagerService.enqueueNotificationInternal`):
+
+```java
+if (!ALLOWED_PKGS.contains(pkg)) {          // ALLOWED_PKGS = {"com.android.dialer", "com.android.mms"}
+    Slog.i(TAG, "eink project,Blocked notification from package: " + pkg);
+    return false;
+}
+```
+
+(Google Play Services and Digital Wellbeing are also let through.) Every other app's
+notifications are thrown away before notification listeners ever see them.
+**No setting, property, appops value or Do Not Disturb option changes this.**
+
+Check whether your device is affected:
+
+```bash
+adb logcat -c
+adb shell cmd notification post -t Test test 'hello'
+adb logcat -d -s NotificationService:* | grep -i "eink project"
+# "eink project,Blocked notification from package: com.android.shell"  → affected
+```
+
+## The fix
+
+1. Unlock the bootloader.
+2. Root with Magisk.
+3. Patch **your own** `services.jar` so that one branch always takes the "allowed" path.
+4. Install it as a Magisk module, which keeps the patch systemless and removable.
+
+This repo has **no Viwoods binaries**. You patch the jar pulled from your own device.
+
+| File | Purpose |
+|---|---|
+| `patch_services.py` | Finds the allowlist check, rewrites `if-nez → goto/16`, fixes dex checksums, rebuilds the jar |
+| `build_module.sh` | Wraps the patched jar into a Magisk module locked to your firmware version |
+| `module/` | Magisk module template |
+
+### Requirements
+
+- `adb` and `fastboot` (Android platform-tools)
+- Android SDK **build-tools** (`dexdump`, `zipalign`)
+- Python 3
+- [Magisk](https://github.com/topjohnwu/Magisk/releases) (tested with v31.1)
+- A USB-C cable that carries data
+
+---
+
+## Step by step
+
+### 0. Viwoods restricted ADB
+
+Viwoods ships a modified `adbd`. Until it's unlocked, every shell command returns
+`error: not support command`. The community *viwoods-unlock* script (XDA) unlocks it by
+setting `persist.wisky.hold_enable_adb`. **You have to do this again after every wipe.**
+
+### 1. Back up
+
+The bootloader unlock **wipes userdata**. Export your notes and documents, and copy
+internal storage (`adb pull /sdcard`). If your firmware ships with root (`su`), also dump
+your partitions and app data so you can recover:
+
+```bash
+adb exec-out "su 0 sh -c 'cat /dev/block/by-name/init_boot_a'" > init_boot_a.img   # repeat per partition
+adb exec-out "su 0 sh -c 'tar -cf - -C / data/data'" > data_data.tar
+```
+
+Compare `sha256sum` on the device with your copy. Partitions that are mounted read-write
+(e.g. `nvcfg`) can change while you read them, so dump them again if they don't match.
+
+**At minimum, keep the stock `init_boot` for your active slot.** It's your way back.
+
+### 2. Unlock the bootloader
+
+```bash
+adb reboot bootloader
+fastboot flashing get_unlock_ability   # must say: unlock_ability is true
+fastboot flashing unlock               # → now PRESS / HOLD VOLUME UP on the device
+fastboot reboot bootloader
+fastboot getvar unlocked               # must say: unlocked: yes   (and secure: no)
+```
+
+> 🔑 **The trap:** `fastboot flashing unlock` prints **OKAY even if you didn't
+> confirm on the device**, and nothing changes. **Always check `getvar unlocked` after
+> rebooting to the bootloader.** Flashing Magisk onto a bootloader that's still locked
+> causes an AVB failure and bootloop.
+
+Boot Android. The first boot wipes the device, and verified boot then reports `orange`.
+
+### 3. Root with Magisk
+
+Patch the **stock `init_boot`** for your active slot (`fastboot getvar current-slot`),
+either in the Magisk app (*Install → Select and Patch a File*) or from the command line on
+the device using the files in the APK (`lib/arm64-v8a/lib*.so` renamed to `magiskboot`,
+`magiskinit`, `magisk`, `init-ld`, `magiskpolicy`, `busybox`, plus
+`assets/boot_patch.sh` and `assets/util_functions.sh`):
+
+```bash
+# inside /data/local/tmp/mp on the device, as root
+export BOOTMODE=true KEEPVERITY=true KEEPFORCEENCRYPT=true PATCHVBMETAFLAG=false
+sh boot_patch.sh /data/local/tmp/mp/init_boot_a.img     # → new-boot.img
+```
+
+```bash
+adb pull /data/local/tmp/mp/new-boot.img magisk_init_boot.img
+adb reboot bootloader
+fastboot flash init_boot_a magisk_init_boot.img
+fastboot reboot
+adb shell ps -A | grep magiskd      # Magisk daemon running
+```
+
+If the Magisk app asks for *additional setup*, let it finish. Alternatively, copy the same
+binaries and `util_functions.sh` into `/data/adb/magisk/` (owner root, mode 755).
+
+### 4. Patch services.jar
+
+```bash
+adb pull /system/framework/services.jar
+python3 patch_services.py services.jar services.patched.jar
+zipalign -f -p 4 services.patched.jar services.aligned.jar
+```
+
+Example output (firmware 1.5.10):
+
+```
+[classes2.dex] found: 2a55b6: 3902 1700   |0051: if-nez v2, 0068 // +0017
+[classes2.dex] patched at 0x2a55b6 -> goto/16 +0x17
+```
+
+The script:
+- finds the `"eink project,Blocked…"` string inside `enqueueNotificationInternal`
+- finds the `if-nez` right after `ALLOWED_PKGS.contains()`
+- replaces it with `goto/16` to the same target, which is the same size, so nothing else moves
+- recomputes the dex SHA-1 and adler32 header fields
+- keeps the dex entries *stored* (uncompressed) when it rebuilds the jar
+
+It refuses to run on a jar that is already patched or has an unrecognized layout.
+
+**Manual check:**
+`dexdump -d classes2.dex | grep -B12 'eink project,Blocked'` should show the
+`goto/16` where the `if-nez` was.
+
+### 5. Build and install the module
+
+```bash
+FW=$(adb shell getprop ro.build.display.id | tr -d '\r')
+./build_module.sh services.aligned.jar "$FW"
+adb push viwoods_notif_unblock-$FW.zip /data/local/tmp/
+adb shell su -c "magisk --install-module /data/local/tmp/viwoods_notif_unblock-$FW.zip"
+adb reboot
+```
+
+The module:
+- replaces `services.jar` systemlessly
+- hides the stock precompiled `oat/arm64/services.{odex,vdex,art}` (with `mknod c 0 0`), because they no longer match the patched jar
+- refuses to install on a firmware version other than the one the jar came from
+
+### 6. Verify
+
+```bash
+adb shell cmd notification post -t Test test 'Notifications work!'
+adb shell dumpsys notification --noredact | grep 'pkg=com.android.shell'   # record present
+adb logcat -d -s NotificationService:* | grep -i "eink project"           # nothing
+```
+
+Reinstalled apps still need the notification permission (Android 13+ asks for it).
+
+---
+
+## Recovery
+
+| Situation | Fix |
+|---|---|
+| Patch misbehaves | Remove the module in the Magisk app, or `adb shell su -c "magisk --remove-modules"` |
+| Bootloop after installing the module | Boot to Android safe mode (hold **Vol Down** during boot), which disables Magisk modules; or flash stock init_boot |
+| Bootloop, fastboot still works | `fastboot flash init_boot_a <stock init_boot_a.img>` |
+| Only preloader / BROM | [mtkclient](https://github.com/bkerler/mtkclient) (MediaTek); restore from your partition dumps |
+
+## Notes
+
+- **OTA updates:** a Viwoods OTA installs to the other slot with a stock init_boot, so
+  Magisk and the patch drop out (no bootloop). **Don't** use Magisk's "Install to inactive
+  slot". Pull the new `services.jar`, then patch and build again for the new firmware.
+- **Performance:** with the stock odex hidden, `system_server` runs `services.jar` via JIT,
+  which may be slightly slower.
+- **Other Viwoods models:** probably the same mechanism. Check the logcat for the
+  `eink project` message. `patch_services.py` finds the branch by pattern rather than by a
+  fixed offset.
+
+## License
+
+MIT. See [LICENSE](LICENSE). Not affiliated with Viwoods.
