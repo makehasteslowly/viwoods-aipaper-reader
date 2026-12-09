@@ -211,7 +211,7 @@ adb shell ping -c1 api.viwoods.com     # → 127.0.0.1
 This replaces `/system/etc/hosts`, so don't combine it with Magisk's *Systemless hosts* or AdAway.
 If you use one of those, add the entries from `privacy/module/system/etc/hosts` to it instead.
 
-**2. Debloat.** It removes the cloud and Chinese-vendor apps for user 0: Tencent WeRead, JD Read, Viwoods AI, Store, Transfer, LAN Transfer, Share, ScreenCast, Repository, the Pinyin/Japanese/Korean keyboards (all three have internet access), and MediaTek test tools.
+**2. Debloat.** It removes the cloud and Chinese-vendor apps for user 0: Tencent WeRead, JD Read, Viwoods AI, Store, Transfer, LAN Transfer, Share, ScreenCast, Repository, the Pinyin/Japanese/Korean keyboards (all three have internet access), MediaTek test tools, and the preinstalled Facebook Messenger and New York Times apps.
 
 ```bash
 ./privacy/debloat.sh            # remove

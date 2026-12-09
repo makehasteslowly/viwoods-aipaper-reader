@@ -20,6 +20,8 @@ PKGS=(
   com.mediatek.ygps com.mediatek.lbs.em2.ui com.mediatek.autodialer com.mediatek.voicecommand
   com.mediatek.atci.service com.debug.loggerui com.mediatek.aovtestapp com.mediatek.simrecovery
   com.mediatek.mdmlsample        # MediaTek test/debug tools
+  com.facebook.orca              # Facebook Messenger (preinstalled)
+  com.nytimes.android            # New York Times (preinstalled)
 )
 for p in "${PKGS[@]}"; do
   if [ "${1:-}" = restore ]; then printf '%s: ' "$p"; adb shell cmd package install-existing "$p"
