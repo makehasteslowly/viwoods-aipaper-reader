@@ -200,7 +200,8 @@ Reading the strings in the Viwoods system apps and the framework turns up these 
 **1. Hosts module.** It blocks all of the above at the DNS level, so the apps you keep can't reach them either. Settings, Files and Reader keep working offline.
 
 ```bash
-cd privacy && ./build_hosts_module.sh
+cd privacy && ./build_hosts_module.sh            # Viwoods/China endpoints only
+# or: ./build_hosts_module.sh --with-ads         # also merge StevenBlack ads+malware (~80k domains)
 adb push viwoods_privacy_hosts.zip /data/local/tmp/
 adb shell "su -c 'magisk --install-module /data/local/tmp/viwoods_privacy_hosts.zip'"
 adb reboot
@@ -215,6 +216,15 @@ If you use one of those, add the entries from `privacy/module/system/etc/hosts` 
 ```bash
 ./privacy/debloat.sh            # remove
 ./privacy/debloat.sh restore    # undo
+```
+
+**3. Stop the "System Upgrade Service" (needs adb root).** `pm disable` on these is refused for the
+shell user, so do it as root. `fw-update.sh` turns them back on for an update and off afterwards.
+
+```bash
+for c in downloader.DownLoadService3 receiver.AutoServiceReceiver receiver.OtaPromptRecoveryReceiver; do
+  adb shell "su -c 'pm disable com.viwoods.settings/com.wisky.libupgrade.$c'"
+done
 ```
 
 **Keep** `com.viwoods.settings`, `com.viwoods.refresh.service` (e-ink refresh) and the default
@@ -239,21 +249,33 @@ so keep the Viwoods launcher installed even if you use another home app. No root
 
 ## Updating firmware
 
-A Viwoods OTA installs to the other A/B slot with a stock `init_boot`, so you lose root and the patch
-until you redo them for the new firmware. Your data is kept.
+A Viwoods OTA installs to the other A/B slot with a stock `init_boot`, so you'd lose root and the
+patch. `fw-update/fw-update.sh` keeps root by patching the new slot **before** you reboot into it
+(the same idea as Magisk's *Install to inactive slot*). Your data is kept.
 
 1. **Wait** until others confirm the new firmware is fine. **Back up** (Step 1).
-2. Magisk → Modules → **disable** *Viwoods Notification Unblock* (the guard is the safety net, not the plan).
-3. Restore the **stock init_boot** of the current slot (incremental OTAs verify it):
-   `fastboot flash init_boot_a <stock init_boot_a.img>`
-4. If you use the privacy hosts module, disable it so the updater can reach Viwoods. Reboot.
-5. Install the OTA from Viwoods Settings. It boots the new firmware on the other slot.
-6. Redo Steps 3–6 **for the new firmware**: dump and patch the new slot's `init_boot`, pull the new
-   `services.jar`, run `patch_services.py` and `build_module.sh` with the new version, then install (this replaces the old module).
-7. Re-enable the hosts module, reboot, verify (Step 6), and back up again.
+2. Check where you are: `./fw-update/fw-update.sh status`
+3. `./fw-update/fw-update.sh prepare <stock init_boot of the running slot>`:
+   - Writes your stock `init_boot` back to the running slot, because incremental OTAs check it. Root keeps working until you reboot.
+   - Re-enables the updater.
+   - Lifts the hosts block for this boot.
+4. Install the update in **Viwoods Settings**. When it finishes, **don't restart**.
+5. `./fw-update/fw-update.sh after-ota`:
+   - Dumps the new slot's `init_boot`, Magisk-patches it on the device and writes it back.
+   - Saves stock and patched copies under `fw-update/images-*`.
+6. `adb reboot`. The firmware guard disables the old notification module on the new firmware, so it boots clean.
+7. `./fw-update/fw-update.sh finish`:
+   - Pulls the new `services.jar`, patches it and builds and installs the module for the new firmware.
+   - Turns the updater off and the hosts module back on.
 
-**Don't** use Magisk's *Install to inactive slot* while the old module is enabled, and never flash
-images or modules built for another firmware version.
+   Then reboot and verify (Step 6).
+
+The script refuses to patch unless the device is set to boot the other slot, and it only ever writes `init_boot`.
+If you change your mind after `prepare`, run `./fw-update/fw-update.sh undo <your patched init_boot>`.
+
+**Fallback (the update rebooted on its own):** you're on the new firmware without root. Get the new
+`init_boot` from the OTA package (`payload-dumper-go -p init_boot payload.bin`) and do Steps 3–5 by hand.
+**Never** flash images or modules built for another firmware version.
 
 ## Recovery
 
